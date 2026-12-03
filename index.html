@@ -560,7 +560,7 @@
 <body>
 <div class="container">
 <div class="header">
-    <h1 id="header-title">仓库出入库管理系统</h1><span id="app-version" style="font-size:13px;opacity:0.9;margin-left:10px;font-weight:400;">v3.12.48</span>
+    <h1 id="header-title">仓库出入库管理系统</h1><span id="app-version" style="font-size:13px;opacity:0.9;margin-left:10px;font-weight:400;">v3.12.49</span>
     <div class="header-right">
         <div class="user-settings">
             <input type="text" id="user-name-input" placeholder="输入姓名...">
@@ -1137,6 +1137,14 @@ function escapeHTML(str) {
     div.textContent = (str == null) ? '' : String(str);
     return div.innerHTML;
 }
+
+// v3.12.49：与 formatQty / escapeHTML 同类防线的兜底。
+// renderDeptDatalist 定义在 DOMContentLoaded 回调内部；某些旧缓存/异步路径下
+// 顶层 or Promise.then 回调找不到它，会抛 "renderDeptDatalist is not defined"，
+// 中断 loadFromGist/pollGistSync 的 .then()，导致 refreshAll() 不执行、最新出入库记录不显示。
+// 这里在全局声明一个同名空实现：保证任何作用域调用都不会 ReferenceError；
+// DOMContentLoaded 内部的真实实现会遮蔽它，正常功能不受影响。
+function renderDeptDatalist() {}
 
 // ========== v3.12.38：全局错误边界（防崩溃第一道防线） ==========
 // 任何未被捕获的同步/异步异常都会被捕获并显示在顶部红色横幅，而不是让页面"假死无反应"。
@@ -7732,8 +7740,8 @@ document.addEventListener('focusout', function(e) {
 // 发版时只改了 sw.js 忘了改这里的常量 → 页面每次加载都判定"有新版本" → 无限自动刷新 →
 // loadAllData / loadFromGist 的请求被反复打断（表现为：物料恒为 0、点什么都没反应、刷新也没用）。
 // 现已改为按【版本号大小】比较，且加了熔断与"数据未就绪不刷新"双重保护，物理上不可能再出现刷新循环。
-var APP_VERSION = '3.12.48';
-var APP_CACHE = 'wms-cache-v20261203t';
+var APP_VERSION = '3.12.49';
+var APP_CACHE = 'wms-cache-v20261203u';
 
 // —— 自动刷新熔断器：同一会话最多自动刷新 2 次，超出只提示、绝不再刷新 ——
 function _wmsReloadCount() {
