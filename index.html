@@ -560,7 +560,7 @@
 <body>
 <div class="container">
 <div class="header">
-    <h1 id="header-title">仓库出入库管理系统</h1><span id="app-version" style="font-size:13px;opacity:0.9;margin-left:10px;font-weight:400;">v3.12.49</span>
+    <h1 id="header-title">仓库出入库管理系统</h1><span id="app-version" style="font-size:13px;opacity:0.9;margin-left:10px;font-weight:400;">v3.12.50</span>
     <div class="header-right">
         <div class="user-settings">
             <input type="text" id="user-name-input" placeholder="输入姓名...">
@@ -1775,6 +1775,20 @@ function _recDate(r) {
     if (r.date) { var t2 = new Date(r.date); if (!isNaN(t2.getTime())) return t2; }
     return null;
 }
+// v3.12.50：出入库记录统一按时间倒序（最新在最上面）。
+// entries 形如 {r: 记录, i: 原数组真实索引}，保留 i 供编辑/删除定位。
+function _recTimeMs(r) {
+    var d = _recDate(r);
+    return d ? d.getTime() : 0;
+}
+function _sortEntriesByDateDesc(entries) {
+    entries.sort(function(a, b) {
+        var ta = _recTimeMs(a.r), tb = _recTimeMs(b.r);
+        if (ta !== tb) return tb - ta;
+        return (b.i || 0) - (a.i || 0); // 时间相同则数组靠后的（更新的）优先
+    });
+    return entries;
+}
 // 记录 -> datetime-local 输入框串（YYYY-MM-DDTHH:MM），供编辑弹窗回填
 function _recToLocalInput(r) {
     var d = _recDate(r);
@@ -2567,7 +2581,12 @@ function renderHistoryTables() {
     }
     const inboundBody = document.querySelector('#inbound-table tbody');
     inboundBody.innerHTML = '';
-    inboundHistory.forEach(function(record, _idx) {
+    // v3.12.50：入库记录按时间倒序显示，最新入库在最上面；i 保留真实索引供编辑/删除
+    var _inEntries = inboundHistory.map(function(r, i) { return { r: r, i: i }; });
+    _sortEntriesByDateDesc(_inEntries);
+    _inEntries.forEach(function(_entry) {
+        var record = _entry.r;
+        var _idx = _entry.i;
         // v3.9.4：本机记录无图（图片不同步进主数据）时，回退用物料当前图片
         var _rImg = record.image || imgMap[record.code];
         const imgHtml = _rImg ? '<img src="'+_rImg+'" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:4px;">' : '-';
@@ -2592,6 +2611,8 @@ function renderHistoryTables() {
         if (_searchActive && (_rec.code || '').trim().toUpperCase() !== _scode) continue;
         _matched.push({ r: _rec, i: _k }); // i 始终为 outboundHistory 真实索引，供 edit/delete 定位
     }
+    // v3.12.50：先按时间倒序，后续按门店分组时每组内部也保持「最新在最上面」
+    _sortEntriesByDateDesc(_matched);
     if (_matched.length === 0) {
         var _emptyMsg = _searchActive
             ? (currentLang === 'zh' ? '未找到物料编号「' + escapeHTML(outboundSearchCode.trim()) + '」的出库记录' : 'Нет записей отгрузки для кода «' + escapeHTML(outboundSearchCode.trim()) + '»')
@@ -2608,7 +2629,14 @@ function renderHistoryTables() {
             if (!deptGroups[dept]) deptGroups[dept] = [];
             deptGroups[dept].push(entry);
         });
-        var deptNames = Object.keys(deptGroups).sort();
+        // v3.12.50：门店按各自最新出库时间倒序排列（最近有出库的门店在最上面），时间相同再按名称
+        var deptNames = Object.keys(deptGroups);
+        deptNames.sort(function(a, b) {
+            var la = deptGroups[a].length ? _recTimeMs(deptGroups[a][0].r) : 0;
+            var lb = deptGroups[b].length ? _recTimeMs(deptGroups[b][0].r) : 0;
+            if (la !== lb) return lb - la;
+            return String(a).localeCompare(String(b));
+        });
         var _grandTotal = 0;
         var _grandCount = 0;
         _knownDepts = deptNames.slice(); // v3.12.42：记录当前可见门店名，供“展开全部/收起全部”
@@ -7740,8 +7768,8 @@ document.addEventListener('focusout', function(e) {
 // 发版时只改了 sw.js 忘了改这里的常量 → 页面每次加载都判定"有新版本" → 无限自动刷新 →
 // loadAllData / loadFromGist 的请求被反复打断（表现为：物料恒为 0、点什么都没反应、刷新也没用）。
 // 现已改为按【版本号大小】比较，且加了熔断与"数据未就绪不刷新"双重保护，物理上不可能再出现刷新循环。
-var APP_VERSION = '3.12.49';
-var APP_CACHE = 'wms-cache-v20261203u';
+var APP_VERSION = '3.12.50';
+var APP_CACHE = 'wms-cache-v20261203v';
 
 // —— 自动刷新熔断器：同一会话最多自动刷新 2 次，超出只提示、绝不再刷新 ——
 function _wmsReloadCount() {
