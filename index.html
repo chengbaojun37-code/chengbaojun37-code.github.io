@@ -560,7 +560,7 @@
 <body>
 <div class="container">
 <div class="header">
-    <h1 id="header-title">仓库出入库管理系统</h1><span id="app-version" style="font-size:13px;opacity:0.9;margin-left:10px;font-weight:400;">v3.12.47</span>
+    <h1 id="header-title">仓库出入库管理系统</h1><span id="app-version" style="font-size:13px;opacity:0.9;margin-left:10px;font-weight:400;">v3.12.48</span>
     <div class="header-right">
         <div class="user-settings">
             <input type="text" id="user-name-input" placeholder="输入姓名...">
@@ -1140,8 +1140,7 @@ function escapeHTML(str) {
 
 // ========== v3.12.38：全局错误边界（防崩溃第一道防线） ==========
 // 任何未被捕获的同步/异步异常都会被捕获并显示在顶部红色横幅，而不是让页面"假死无反应"。
-// 这样即使未来某处又抛 ReferenceError / TypeError，用户也能立刻看到错误、页面其余功能仍可用，
-// 且能把横幅文字发给我精确定位 —— 彻底杜绝"系统没反应却不知为何"的现象。
+// v3.12.48：横幅增加手动关闭按钮，并在 20 秒后自动隐藏，避免一直占着页面顶部。
 function _showFatalBanner(msg) {
     try {
         if (typeof document === 'undefined' || !document) return;
@@ -1156,7 +1155,20 @@ function _showFatalBanner(msg) {
             (document.body || document.documentElement).appendChild(el);
         }
         var ts = new Date().toLocaleTimeString();
-        el.textContent = '⚠️ 系统运行提示(' + ts + ')：' + msg + '\n如需协助，请把这段文字截图发给我。';
+        el.innerHTML = '';
+        var txt = document.createElement('span');
+        txt.textContent = '⚠️ 系统运行提示(' + ts + ')：' + msg;
+        el.appendChild(txt);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '✕';
+        btn.title = '关闭提示';
+        btn.style.cssText = 'float:right;margin-left:12px;background:transparent;border:0;color:#fff;font-size:15px;cursor:pointer;line-height:1;';
+        btn.addEventListener('click', function () { el.style.display = 'none'; });
+        el.appendChild(btn);
+        el.style.display = 'block';
+        if (el._wmsHideTimer) clearTimeout(el._wmsHideTimer);
+        el._wmsHideTimer = setTimeout(function () { el.style.display = 'none'; }, 20000);
     } catch (_e) { /* 错误边界自身绝不能抛错 */ }
 }
 function _installErrorGuard() {
@@ -1862,23 +1874,8 @@ function updateStats() {
     const low = statsItems.filter(function(item) { return getStockStatus(item) === 'low'; }).length;
     const expiring = statsItems.filter(function(item) { return getExpireStatus(item.expireDate) === 'expiring'; }).length;
     const expired = statsItems.filter(function(item) { return getExpireStatus(item.expireDate) === 'expired'; }).length;
-    // v3.12.35：诊断条——始终显示 inventory.length + statsItems.length + 过滤值，方便定位
-    try {
-        var _ds = document.getElementById('wms-diag-strip');
-        if (!_ds) {
-            _ds = document.createElement('div');
-            _ds.id = 'wms-diag-strip';
-            _ds.style.cssText = 'margin:8px 0;padding:6px 12px;background:#eef;color:#234;border-radius:6px;font-size:12px;font-family:monospace;';
-            var _hdr = document.querySelector('.header');
-            if (_hdr && _hdr.parentNode) _hdr.parentNode.insertBefore(_ds, _hdr.nextSibling);
-        }
-        _ds.textContent = '[v3.12.35 诊断] inventory.length=' + (inventory ? inventory.length : 'null')
-            + ' | statsItems.length=' + total
-            + ' | dataVersion=' + (typeof dataVersion !== 'undefined' ? dataVersion : '?')
-            + ' | source=' + overviewSourceFilter + ' subTab=' + overviewSubTab
-            + ' | low/expiring/expired=' + low + '/' + expiring + '/' + expired
-            + ' | cloudSource=' + (_lastFetchSource || '?');
-    } catch(_de) {}
+    // v3.12.48：移除 v3.12.35 的诊断条（inventory.length / dataVersion 等技术信息），
+    // 生产页面不再展示调试文字；如需排查可通过浏览器控制台查看。
     document.getElementById('stat-total').textContent = total;
     document.getElementById('stat-low').textContent = low;
     document.getElementById('stat-expiring').textContent = expiring;
@@ -7735,8 +7732,8 @@ document.addEventListener('focusout', function(e) {
 // 发版时只改了 sw.js 忘了改这里的常量 → 页面每次加载都判定"有新版本" → 无限自动刷新 →
 // loadAllData / loadFromGist 的请求被反复打断（表现为：物料恒为 0、点什么都没反应、刷新也没用）。
 // 现已改为按【版本号大小】比较，且加了熔断与"数据未就绪不刷新"双重保护，物理上不可能再出现刷新循环。
-var APP_VERSION = '3.12.47';
-var APP_CACHE = 'wms-cache-v20261119s';
+var APP_VERSION = '3.12.48';
+var APP_CACHE = 'wms-cache-v20261203t';
 
 // —— 自动刷新熔断器：同一会话最多自动刷新 2 次，超出只提示、绝不再刷新 ——
 function _wmsReloadCount() {
