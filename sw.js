@@ -4,7 +4,7 @@
  *  - 同源静态资源：网络优先，成功后更新缓存（避免旧缓存一直生效）
  *  - 跨域请求(Gist API)：一律放行网络，不做缓存（数据实时同步）
  */
-const CACHE = 'wms-cache-v20261203u'; // v3.12.49：全局补 renderDeptDatalist 兜底，防止异步路径 ReferenceError 中断同步刷新
+const CACHE = 'wms-cache-v20261203v'; // v3.12.50：入库记录、各门店出库记录按时间倒序显示，最新在最上面
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './zxing-browser.min.js'];
 
 self.addEventListener('install', function(e) {
